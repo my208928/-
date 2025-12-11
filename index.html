@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>玄幻修仙 · 像素放置RPG</title>
+  <style>
+    :root{
+      --bg:#0b0f14;
+      --panel:#0f1620;
+      --panel-2:#101a26;
+      --text:#e7f2ff;
+      --muted:#9db3c7;
+      --accent:#35d0ff;
+      --good:#6dfd9b;
+      --bad:#ff7a7a;
+      --warn:#ffd36b;
+      --pixel:#0a121a;
+    }
+    html,body{
+      margin:0; padding:0; background:var(--bg); color:var(--text); font-family: ui-monospace, Menlo, Consolas, "SFMono-Regular", "Microsoft YaHei", monospace;
+      -webkit-font-smoothing: none; -moz-osx-font-smoothing: grayscale; image-rendering: pixelated;
+    }
+    /* Pixel card look */
+    .card{
+      background: linear-gradient(#111a25,#0b131d);
+      border: 3px solid #1f2c3a;
+      box-shadow: inset 0 0 0 2px #0a1118, 0 0 0 2px #0c141d, 0 6px 0 #060a0f;
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .pixel-btn{
+      display:inline-block; padding:10px 12px; border:3px solid #1f2c3a; background:linear-gradient(#162233,#142033);
+      box-shadow: inset 0 0 0 2px #0e1822, 0 4px 0 #060a0f; color:var(--text); text-decoration:none; font-weight:700; font-size:14px;
+      border-radius:6px; cursor:pointer; user-select:none; touch-action:manipulation;
+    }
+    .pixel-btn:active{ box-shadow: inset 0 0 0 2px #0e1822, 0 0 0 #060a0f; transform: translateY(3px); }
+    .pixel-btn.good{ border-color:#1f3a2a; background:linear-gradient(#1d3a2a,#142e21); color:var(--good); }
+    .pixel-btn.warn{ border-color:#3a361f; background:linear-gradient(#3a2f1d,#2e2614); color:var(--warn); }
+    .pixel-btn.bad{ border-color:#3a1f1f; background:linear-gradient(#3a1d1d,#2e1414); color:var(--bad); }
+    .row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .col{ display:flex; flex-direction:column; gap:8px; }
+    .muted{ color:var(--muted); }
+    .accent{ color:var(--accent); }
+    .small{ font-size:12px; }
+    .tiny{ font-size:11px; opacity:.85; }
+    .center{ text-align:center; }
+    .hidden{ display:none !important; }
+    header{
+      position:sticky; top:0; z-index:10; background:linear-gradient(#0c141e,#0a1119); padding:8px 8px 6px; border-bottom:3px solid #101b28;
+      box-shadow: 0 6px 0 #060a0f;
+    }
+    #topStats{ display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+    #topStats .card{ padding:8px; }
+    .bar{ background:#0a121a; border:2px solid #1f2c3a; border-radius:6px; height:14px; position:relative; overflow:hidden; }
+    .bar > i{ display:block; height:100%; background:linear-gradient(to right,#29b6f6,#35d0ff); }
+    .bar.hp > i{ background:linear-gradient(to right,#ff6b6b,#ff9191); }
+    .bar.qi > i{ background:linear-gradient(to right,#74f2ce,#6dfd9b); }
+    nav{
+      position:sticky; bottom:0; z-index:10; background:#0c141e; border-top:3px solid #101b28; box-shadow: 0 -6px 0 #060a0f; padding:6px;
+    }
+    #tabs{ display:grid; grid-template-columns: repeat(4,1fr); gap:6px; }
+    main{ padding:8px; padding-bottom:68px; }
+    section{ display:none; }
+    section.active{ display:block; animation: fade .15s ease-out; }
+    @keyframes fade{ from{ opacity:0; transform: translateY(4px); } to{ opacity:1; transform:none; } }
+    /* Panels layout */
+    .grid-2{ display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+    .grid-3{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; }
+    .wide-actions .pixel-btn{ width:100%; }
+    /* Skill tree */
+    .skill-grid{
+      display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:8px;
+    }
+    .skill{
+      padding:8px; min-height:74px; position:relative;
+    }
+    .skill.locked{ opacity:.65; filter:saturate(.8) contrast(.9); }
+    .badge{
+      position:absolute; top:6px; right:6px; font-size:10px; padding:2px 6px; border:2px solid #1f2c3a; border-radius:6px; background:#0a121a; color:var(--muted);
+    }
+    /* Inventory */
+    .inv-item{
+      display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px; border:2px dashed #203245; border-radius:6px;
+      background: #0b131c;
+    }
+    .pill{ color:#ffd36b; }
+    .artifact{ color:#6dfd9b; }
+    .boss-card h4{ margin:0 0 6px; }
+    .story{
+      white-space:pre-wrap; line-height:1.35; font-size:13px; color: #cfe5ff;
+    }
+    /* Modal combat */
+    #modal{
+      position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(5,10,16,.75); z-index:99;
+    }
+    #modal .box{
+      width:min(640px,92vw); max-height:82vh; overflow:auto;
+    }
+    /* Mobile tweaks */
+    @media (min-width:740px){
+      #tabs{ grid-template-columns: repeat(8,1fr); }
+      main{ padding-bottom:76px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div id="topStats">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div><b id="realm"></b> · <span id="level"></span>级 · <span class="muted">周目</span><span id="cycle"></span></div>
+            <div class="tiny muted">宗门：<span id="sectName">未拜入</span> · 常驻悟道：<span id="perma"></span></div>
+          </div>
+          <div class="right">
+            <div class="tiny muted">灵石 <b class="accent" id="stones"></b></div>
+            <div class="tiny muted">贡献 <b class="accent" id="contrib"></b></div>
+          </div>
+        </div>
+        <div class="small muted" style="margin-top:4px">生命</div>
+        <div class="bar hp"><i id="hpBar" style="width:0%"></i></div>
+        <div class="row small muted" style="justify-content:space-between">
+          <div id="hp"></div><div>防御 <b id="def"></b></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div class="small muted">修为经验</div>
+          <div class="small"><b id="exp"></b></div>
+        </div>
+        <div class="bar"><i id="expBar" style="width:0%"></i></div>
+        <div class="small muted" style="margin-top:6px">真气</div>
+        <div class="bar qi"><i id="qiBar" style="width:0%"></i></div>
+        <div class="row small muted" style="justify-content:space-between">
+          <div id="qi"></div><div>攻击 <b id="atk"></b></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="home" class="active">
+      <div class="grid-2">
+        <div class="card">
+          <h3>修炼</h3>
+          <div class="col wide-actions">
+            <button class="pixel-btn good" id="btnMeditate">打坐冥想 +修为</button>
+            <button class="pixel-btn" id="btnPractice">吐纳引气 +基础属性</button>
+            <button class="pixel-btn" id="btnAdventure">外出历练 触发奇遇</button>
+            <button class="pixel-btn warn" id="btnChallenge">挑战当前Boss</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>引导任务</h3>
+          <div id="quests" class="col"></div>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-top:8px">
+        <div class="card">
+          <h3>功法与法宝</h3>
+          <div id="equips" class="col tiny"></div>
+        </div>
+        <div class="card">
+          <h3>增益状态</h3>
+          <div id="buffs" class="col tiny"></div>
+        </div>
+        <div class="card">
+          <h3>宗门与战事</h3>
+          <div class="col">
+            <div class="small muted" id="sectInfo">未加入宗门</div>
+            <div class="row">
+              <button class="pixel-btn" id="btnChooseSect">拜入宗门</button>
+              <button class="pixel-btn warn" id="btnSectWar">参与宗门战</button>
+            </div>
+            <div class="tiny muted">宗门大战每5分钟爆发一次，参战可获贡献与奖励。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:8px">
+        <h3>江湖传闻</h3>
+        <div id="log" class="story"></div>
+      </div>
+    </section>
+
+    <section id="skills">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h3>技法与功法树</h3>
+          <div class="small muted">可用悟性点：<b class="accent" id="sp"></b></div>
+        </div>
+        <div class="skill-grid" id="skillGrid"></div>
+        <div class="tiny muted" style="margin-top:6px">被动会自动生效；主动技在战斗中可释放。</div>
+      </div>
+    </section>
+
+    <section id="items">
+      <div class="grid-2">
+        <div class="card">
+          <h3>法宝 Artifact</h3>
+          <div id="artifacts" class="col"></div>
+        </div>
+        <div class="card">
+          <h3>丹药 Pills</h3>
+          <div id="pills" class="col"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="bosses">
+      <div class="card">
+        <h3>历代强者</h3>
+        <div id="bossList" class="col"></div>
+      </div>
+    </section>
+
+    <section id="events">
+      <div class="card">
+        <h3>奇遇与剧情</h3>
+        <div class="col" id="eventList"></div>
+      </div>
+    </section>
+
+    <section id="ascend">
+      <div class="card">
+        <h3>飞升与周目</h3>
+        <div class="col">
+          <div class="small muted">完成渡劫后可飞升，重开周目并获得常驻加成。</div>
+          <div class="row">
+            <button class="pixel-btn good" id="btnTribulation">渡劫尝试</button>
+            <button class="pixel-btn warn" id="btnAscend">飞升重开</button>
+          </div>
+          <div id="ascendInfo" class="tiny muted"></div>
+          <div class="row" style="margin-top:6px">
+            <button class="pixel-btn" id="btnExport">导出存档</button>
+            <button class="pixel-btn" id="btnImport">导入存档</button>
+            <button class="pixel-btn bad" id="btnHardReset">重置存档</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="settings">
+      <div class="card">
+        <h3>设置</h3>
+        <div class="col">
+          <div class="row">
+            <button class="pixel-btn" id="btnSound">音效：开</button>
+            <button class="pixel-btn" id="btnBgm">环境音：关</button>
+          </div>
+          <div class="tiny muted">提示：长按按钮在移动端可连续执行部分操作。</div>
+          <div class="tiny muted">本游戏为单机网页版本，无需网络，自动本地存档。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <div id="tabs">
+      <button class="pixel-btn" data-tab="home">首页</button>
+      <button class="pixel-btn" data-tab="skills">功法树</button>
+      <button class="pixel-btn" data-tab="items">背包</button>
+      <button class="pixel-btn" data-tab="bosses">Boss</button>
+      <button class="pixel-btn" data-tab="events">奇遇</button>
+      <button class="pixel-btn" data-tab="ascend">飞升</button>
+      <button class="pixel-btn" data-tab="settings">设置</button>
+    </div>
+  </nav>
+
+  <!-- Modal for combat and simple pickers -->
+  <div id="modal">
+    <div class="box card">
+      <div id="modalContent"></div>
+      <div class="row" style="margin-top:8px; justify-content:flex-end">
+        <button class="pixel-btn" id="modalClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+;(() => {
+  // Simple pixel SFX using WebAudio (no external assets)
+  const Sound = (() => {
+    const ctx = typeof AudioContext !== 'undefined' ? new AudioContext() : null;
+    let bgmNode = null, bgmGain = null;
+    let enabled = true, bgmEnabled = false;
+    function beep(freq=440, dur=0.08, type='square', vol=0.03) {
+      if (!ctx || !enabled) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.value = vol;
+      o.connect(g).connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + dur);
+    }
+    function click(){ beep(700,0.03,'square',0.02) }
+    function good(){ beep(900,0.06,'triangle',0.03); setTimeout(()=>beep(1200,0.06,'triangle',0.03),60) }
+    function bad(){ beep(220,0.08,'sawtooth',0.03) }
+    function hit(){ beep(480,0.05,'square',0.03) }
+    function crit(){ beep(880,0.04,'square',0.03); setTimeout(()=>beep(1320,0.04,'square',0.03),40) }
+    function heal(){ beep(660,0.05,'triangle',0.025); setTimeout(()=>beep(520,0.05,'triangle',0.025),60) }
+    function toggle(on){ enabled = on; }
+    function toggleBgm(on){
+      bgmEnabled = on;
+      if (!ctx) return;
+      if (bgmNode) { try { bgmNode.stop(); } catch(e){} bgmNode.disconnect(); bgmNode = null; }
+      if (on) {
+        bgmNode = ctx.createOscillator();
+        bgmGain = ctx.createGain();
+        bgmNode.type='sine';
+        bgmNode.frequency.value = 110; // low ambient
+        bgmGain.gain.value = 0.006;
+        bgmNode.connect(bgmGain).connect(ctx.destination);
+        bgmNode.start();
+      }
+    }
+    return { beep, click, good, bad, hit, crit, heal, toggle, toggleBgm, get enabled(){return enabled}, get bgmEnabled(){return bgmEnabled} }
+  })();
+
+  // Utilities
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a,b) => Math.random()*(b-a)+a;
+  const randi = (a,b) => Math.floor(rand(a,b+1));
+  const chance = p => Math.random()<p;
+  const pick = arr => arr[(Math.random()*arr.length)|0];
+  const now = () => Date.now();
+
+  // Data
+  const REALMS = [
+    "凡人", "炼体", "炼气", "筑基", "金丹", "元婴", "化神", "合体", "大乘", "渡劫"
+  ];
+  const BOSSES = [
+    { id:'boar', name:'荒山灵猪', realm:1, hp:60, atk:6, def:1, drops:{pill:{'小还丹':0.5}, artifact:{'青竹剑':0.2}, stones:[4,10]} },
+    { id:'wolf', name:'幽林银狼', realm:2, hp:110, atk:10, def:2, drops:{pill:{'聚气丹':0.5}, artifact:{'金丝甲':0.2}, stones:[8,18]} },
+    { id:'wraith', name:'古墓怨灵', realm:3, hp:180, atk:16, def:3, drops:{pill:{'玄灵丹':0.4}, artifact:{'玄玉佩':0.25}, stones:[12,24]} },
+    { id:'serpent', name:'赤炎妖蟒', realm:4, hp:260, atk:22, def:5, drops:{pill:{'金丹胚':0.2}, artifact:{'赤炎环':0.25}, stones:[22,36]} },
+    { id:'goldcore', name:'破界金丹', realm:5, hp:360, atk:32, def:7, drops:{pill:{'金丹':0.2}, artifact:{'流光剑鞘':0.25}, stones:[30,50]} },
+    { id:'nascent', name:'古域元婴', realm:6, hp:520, atk:46, def:10, drops:{pill:{'婴变丹':0.18}, artifact:{'镇灵塔':0.15}, stones:[40,70]} },
+    { id:'spirit', name:'化神天魔', realm:7, hp:760, atk:64, def:14, drops:{pill:{'化神露':0.16}, artifact:{'玄冥铃':0.12}, stones:[55,90]} },
+    { id:'unity', name:'合体冥主', realm:8, hp:1050, atk:86, def:18, drops:{pill:{'合体骨':0.14}, artifact:{'太清镜':0.10}, stones:[70,120]} },
+    { id:'great', name:'大乘星君', realm:9, hp:1400, atk:110, def:22, drops:{pill:{'渡劫符':0.20}, artifact:{'裂空梭':0.10}, stones:[100,160]} },
+    { id:'trib', name:'九霄天劫', realm:10, hp:1800, atk:130, def:26, drops:{pill:{}, artifact:{}, stones:[150,220]} },
+  ];
+  const SECTS = [
+    { id:'sword', name:'天剑宗', bonus:'+10%攻击', effect:(g)=>{ g.attr.atkMul+=0.10; } },
+    { id:'dan', name:'太虚丹阁', bonus:'+20%丹药效果', effect:(g)=>{ g.mod.pillPower+=0.20; } },
+    { id:'shield', name:'玄武道院', bonus:'+12%生命防御', effect:(g)=>{ g.attr.hpMul+=0.12; g.attr.defMul+=0.12; } },
+  ];
+  const SKILLS = [
+    { id:'p_qi_flow', name:'聚灵术', type:'passive', cost:1, desc:'+20%真气恢复', apply:g => g.mod.qiRegen+=0.20 },
+    { id:'p_body', name:'炼体诀', type:'passive', cost:1, desc:'+15%生命上限', apply:g => g.attr.hpMul+=0.15 },
+    { id:'p_sword', name:'御剑心法', type:'passive', cost:1, desc:'+15%攻击', apply:g => g.attr.atkMul+=0.15 },
+    { id:'a_slash', name:'飞剑斩', type:'active', cost:1, desc:'单体伤害 180% 攻击', dmgMul:1.8, cd:5 },
+    { id:'a_blast', name:'灵气爆', type:'active', cost:1, desc:'消耗30真气，群体冲击(对Boss加成) 220% 攻击', dmgMul:2.2, cd:8, qiCost:30 },
+    { id:'p_guard', name:'玄龟盾', type:'passive', cost:2, desc:'+20%防御与+8%闪避', apply:g => { g.attr.defMul+=0.20; g.mod.dodge+=0.08 } },
+    { id:'p_crit', name:'锋芒毕露', type:'passive', cost:2, desc:'+10%暴击率 +40%暴击伤害', apply:g => { g.mod.crit+=0.10; g.mod.critDmg+=0.40 } },
+    { id:'a_smite', name:'雷霆一击', type:'active', cost:2, desc:'消耗20真气，伤害 260% 攻击', dmgMul:2.6, cd:10, qiCost:20 },
+    { id:'p_mastery', name:'万法同宗', type:'passive', cost:3, desc:'全属性+8%，修为获取+15%', apply:g => { g.attr.atkMul+=0.08; g.attr.hpMul+=0.08; g.attr.defMul+=0.08; g.mod.expGain+=0.15 } },
+  ];
+  const PILLS = {
+    '小还丹': { desc:'立即恢复30%生命', use:g => { const v = Math.floor(g.attr.hpMax*0.30); g.attr.hp = clamp(g.attr.hp+v,0,g.attr.hpMax); log('服用小还丹，恢复 '+v+' 生命。'); Sound.heal(); } },
+    '聚气丹': { desc:'立即恢复40%真气', use:g => { const v = Math.floor(g.attr.qiMax*0.40); g.attr.qi = clamp(g.attr.qi+v,0,g.attr.qiMax); log('服用聚气丹，恢复 '+v+' 真气。'); Sound.heal(); } },
+    '玄灵丹': { desc:'60秒内攻击+20%', buff:g => addBuff({id:'pill_atk', name:'玄灵丹', secs:60, apply:x=>x.attr.atkMul+=0.20}) },
+    '金丹':   { desc:'升级所需经验-20%（本周目）', use:g => { g.mod.expNeedMul *= 0.8; log('金丹入腹，顿开神窍！升级所需经验减少。'); Sound.good(); } },
+    '婴变丹': { desc:'生命与防御+15%（60秒）', buff:g => addBuff({id:'pill_def', name:'婴变丹', secs:60, apply:x=>{x.attr.hpMul+=0.15; x.attr.defMul+=0.15}}) },
+    '渡劫符': { desc:'渡劫成功率 +15%（一次性）', use:g => { g.mod.tribBoost += 0.15; log('摄取天机，渡劫有望。'); Sound.good(); } },
+  };
+  const ARTIFACTS = {
+    '青竹剑': { slot:'weapon', atk:6, desc:'+6 攻击；剑意隐现' },
+    '金丝甲': { slot:'armor', def:4, desc:'+4 防御；柔韧如丝' },
+    '玄玉佩': { slot:'trinket', hp:30, desc:'+30 生命；辟邪护身' },
+    '赤炎环': { slot:'trinket', atk:4, desc:'+4 攻击；灼热真炎' },
+    '流光剑鞘':{ slot:'weapon', atk:10, desc:'+10 攻击；剑气更疾' },
+    '镇灵塔': { slot:'trinket', qi:30, desc:'+30 真气；镇压邪祟' },
+    '玄冥铃': { slot:'trinket', crit:0.06, desc:'+6% 暴击' },
+    '太清镜': { slot:'armor', def:8, desc:'+8 防御；清光护体' },
+    '裂空梭': { slot:'weapon', atk:16, desc:'+16 攻击；破空之势' },
+  };
+
+  // Game State
+  const defaultState = () => ({
+    ver: 1,
+    time: now(),
+    cycle: 0, // 周目数
+    stones: 0,
+    contribution: 0,
+    realm: 0,
+    level: 1,
+    exp: 0,
+    expNeedBase: 40,
+    skillPoints: 2,
+    sect: null,
+    skills: {}, // id: {unlocked:bool, cd:0}
+    artifacts: {}, // name: {owned:true, equipped:true/false}
+    pills: {}, // name: count
+    equips: { weapon:null, armor:null, trinket:null },
+    // Attributes
+    attr: {
+      hp: 60, hpMax: 60,
+      qi: 30, qiMax: 30,
+      atk: 6, def: 1,
+      atkMul: 1, defMul: 1, hpMul: 1, qiMul: 1
+    },
+    mod: {
+      qiRegen: 0, expGain: 0, expNeedMul: 1, pillPower: 0,
+      crit: 0.05, critDmg: 0.50, dodge: 0.02,
+      tribBoost: 0
+    },
+    perma: { power: 0, qi:0, savvy:0 }, // 常驻加成 from ascension
+    buffs: [], // {id,name,until,apply}
+    bossesDefeated: 0,
+    currentBoss: 0,
+    log: [],
+    events: [],
+    settings: { sound:true, bgm:false },
+    war: { nextAt: now()+ 5*60*1000, lastResult: null },
+    guideIdx: 0,
+  });
+
+  let G = null; // game state singleton
+
+  // Saving / Loading
+  const save = () => {
+    try {
+      localStorage.setItem('cultivate.save', JSON.stringify(G));
+    } catch(e) {}
+  };
+  const load = () => {
+    try {
+      const s = localStorage.getItem('cultivate.save');
+      if (s) {
+        G = JSON.parse(s);
+        return;
+      }
+    } catch(e) {}
+    G = defaultState();
+    applyPerma(G);
+    seedStartLoot();
+    log('你从凡俗中苏醒，踏上修仙之途。');
+  };
+
+  function applyPerma(g){
+    // Apply permanent blessings to multipliers / resources
+    g.attr.atkMul += g.perma.power * 0.05;
+    g.attr.hpMul  += g.perma.power * 0.05;
+    g.attr.qiMul  += g.perma.qi    * 0.06;
+    g.mod.expGain += g.perma.savvy * 0.05;
+    g.skillPoints += g.perma.savvy; // carry some SP to each run
+  }
+
+  function seedStartLoot(){
+    addPill('小还丹', 2);
+    addPill('聚气丹', 1);
+  }
+
+  // Logging
+  function log(msg){
+    const t = new Date().toLocaleTimeString('zh-CN',{hour12:false});
+    const line = '['+t+'] '+msg;
+    G.log.unshift(line);
+    if (G.log.length>80) G.log.pop();
+    renderLog();
+  }
+
+  // Buffs
+  function addBuff(b){
+    // b: {id,name,secs,apply(g)}
+    const until = now()+ (b.secs*1000);
+    G.buffs = G.buffs.filter(x=>x.id!==b.id);
+    G.buffs.push({ ...b, until });
+    // Recalculate derived stats on next tick via recalc
+  }
+
+  // Items
+  function addPill(name, count=1){
+    G.pills[name] = (G.pills[name]||0) + count;
+    renderPills();
+  }
+  function addArtifact(name){
+    if (!ARTIFACTS[name]) return;
+    if (!G.artifacts[name]) G.artifacts[name] = { owned:true, equipped:false };
+    renderArtifacts();
+    renderEquips();
+  }
+  function equipArtifact(name){
+    const item = ARTIFACTS[name]; if (!item) return;
+    const slot = item.slot;
+    const prev = G.equips[slot];
+    if (prev === name) { G.equips[slot] = null; G.artifacts[name].equipped=false; }
+    else {
+      if (prev) G.artifacts[prev].equipped=false;
+      G.equips[slot] = name; G.artifacts[name].equipped=true;
+    }
+    recalcDerived();
+    renderArtifacts();
+    renderEquips();
+  }
+
+  // Skills
+  function hasSkill(id){ return !!G.skills[id]?.unlocked; }
+  function unlockSkill(id){
+    if (hasSkill(id)) return;
+    const s = SKILLS.find(x=>x.id===id); if (!s) return;
+    if (G.skillPoints < s.cost) { toast('悟性点不足'); Sound.bad(); return; }
+    G.skillPoints -= s.cost;
+    G.skills[id] = { unlocked:true, cd:0 };
+    log('领悟技能：'+s.name);
+    Sound.good();
+    recalcDerived();
+    renderSkills();
+  }
+
+  // Recalculation
+  function recalcDerived(){
+    // Reset to base
+    const base = baseStatsForRealm(G.realm);
+    const e = G.equips;
+    G.attr.atkMul = 1 + (G.perma.power*0.05);
+    G.attr.hpMul  = 1 + (G.perma.power*0.05);
+    G.attr.qiMul  = 1 + (G.perma.qi*0.06);
+    G.attr.defMul = 1;
+    G.mod = Object.assign(G.mod, { qiRegen:G.mod.qiRegen||0, expGain:G.mod.expGain||0, expNeedMul:G.mod.expNeedMul||1, pillPower:G.mod.pillPower||0, crit:G.mod.crit||0.05, critDmg:G.mod.critDmg||0.50, dodge:G.mod.dodge||0.02, tribBoost:G.mod.tribBoost||0 });
+    // Base
+    G.attr.atk = base.atk;
+    G.attr.def = base.def;
+    G.attr.hpMax = base.hp;
+    G.attr.qiMax = base.qi;
+    // Equip
+    for (const slot of ['weapon','armor','trinket']){
+      const name = e[slot];
+      if (!name) continue;
+      const it = ARTIFACTS[name];
+      if (it.atk) G.attr.atk += it.atk;
+      if (it.def) G.attr.def += it.def;
+      if (it.hp)  G.attr.hpMax += it.hp;
+      if (it.qi)  G.attr.qiMax += it.qi;
+      if (it.crit) G.mod.crit += it.crit;
+    }
+    // Skills passives
+    for (const s of SKILLS){
+      if (s.type==='passive' && hasSkill(s.id) && s.apply) s.apply(G);
+    }
+    // Sect bonus
+    if (G.sect){
+      const s = SECTS.find(x=>x.id===G.sect);
+      if (s && s.effect) s.effect(G);
+    }
+    // Buffs
+    const nowTs = now();
+    G.buffs = G.buffs.filter(b => b.until>nowTs);
+    for (const b of G.buffs){ if (b.apply) b.apply(G); }
+
+    // Apply multipliers
+    G.attr.atk = Math.max(1, Math.floor(G.attr.atk * G.attr.atkMul));
+    G.attr.def = Math.max(0, Math.floor(G.attr.def * G.attr.defMul));
+    const hpBefore = G.attr.hpMax;
+    G.attr.hpMax = Math.max(10, Math.floor(G.attr.hpMax * G.attr.hpMul));
+    G.attr.qiMax = Math.max(10, Math.floor(G.attr.qiMax * G.attr.qiMul));
+    // Clamp current
+    if (!Number.isFinite(G.attr.hp) || G.attr.hp>G.attr.hpMax) G.attr.hp = G.attr.hpMax;
+    if (!Number.isFinite(G.attr.qi) || G.attr.qi>G.attr.qiMax) G.attr.qi = G.attr.qiMax;
+
+    // Passive if hp increased, keep percent
+    if (hpBefore>0) {
+      const ratio = clamp(G.attr.hp/hpBefore, 0, 1);
+      G.attr.hp = Math.floor(G.attr.hpMax * ratio);
+    }
+  }
+
+  function baseStatsForRealm(realm){
+    const baseHP = 50 + realm*20;
+    const baseQI = 25 + realm*10;
+    const baseATK = 5 + realm*3;
+    const baseDEF = 1 + Math.floor(realm*1.2);
+    return { hp: baseHP + G.level*4, qi: baseQI + G.level*3, atk: baseATK + Math.floor(G.level*1.4), def: baseDEF + Math.floor(G.level*0.7) };
+  }
+
+  function gainExp(amount){
+    amount = Math.floor(amount * (1+G.mod.expGain));
+    G.exp += amount;
+    const need = expNeed();
+    while (G.exp >= need) {
+      G.exp -= need;
+      levelUp();
+    }
+  }
+
+  function expNeed(){
+    const base = G.expNeedBase + G.level*12 + Math.pow(G.level, 1.25)*3;
+    return Math.floor(base * G.mod.expNeedMul);
+  }
+
+  function levelUp(){
+    G.level += 1;
+    G.skillPoints += (G.level%3===0)?2:1;
+    Sound.good();
+    log('境界提升！当前等级 '+G.level);
+    // small heal
+    G.attr.hp = Math.min(G.attr.hpMax, G.attr.hp + Math.floor(G.attr.hpMax*0.30));
+    recalcDerived();
+  }
+
+  // Tick loop
+  let lastTick = now();
+  function tick(){
+    const t = now(); const dt = Math.max(0, t-lastTick)/1000; lastTick = t;
+    // Regen
+    const qiRegen = 1 + Math.floor(G.realm/2);
+    const hpRegen = 0.5 + G.realm*0.1;
+    G.attr.qi = clamp(G.attr.qi + dt * qiRegen * (1+G.mod.qiRegen), 0, G.attr.qiMax);
+    G.attr.hp = clamp(G.attr.hp + dt * hpRegen, 0, G.attr.hpMax);
+
+    // Idle cultivation: small exp per second
+    const idleExp = 1 + Math.floor(G.realm/2);
+    gainExp(dt * idleExp);
+
+    // War timer
+    if (t >= G.war.nextAt) {
+      triggerSectWarAuto();
+      G.war.nextAt = t + 5*60*1000 + randi(0,20)*1000;
+    }
+
+    // Cooldowns
+    for (const id in G.skills){
+      if (G.skills[id].cd > 0) G.skills[id].cd = Math.max(0, G.skills[id].cd - dt);
+    }
+
+    render();
+    save();
+  }
+
+  // UI helpers
+  function $(id){ return document.getElementById(id) }
+  function render(){
+    $('realm').textContent = REALMS[G.realm] || '飞升界';
+    $('level').textContent = G.level;
+    $('cycle').textContent = G.cycle;
+    $('stones').textContent = G.stones|0;
+    $('contrib').textContent = G.contribution|0;
+    $('perma').textContent = (G.perma.power+G.perma.qi+G.perma.savvy)|0;
+
+    $('hp').textContent = (G.attr.hp|0)+'/'+(G.attr.hpMax|0);
+    $('qi').textContent = (G.attr.qi|0)+'/'+(G.attr.qiMax|0);
+    $('atk').textContent = G.attr.atk|0;
+    $('def').textContent = G.attr.def|0;
+
+    $('hpBar').style.width = (G.attr.hp/G.attr.hpMax*100)+'%';
+    $('qiBar').style.width = (G.attr.qi/G.attr.qiMax*100)+'%';
+    $('exp').textContent = (G.exp|0)+' / '+expNeed();
+    $('expBar').style.width = (G.exp/expNeed()*100)+'%';
+
+    $('sp').textContent = G.skillPoints|0;
+    $('sectName').textContent = G.sect ? (SECTS.find(s=>s.id===G.sect)?.name||''):'未拜入';
+
+    renderEquips();
+    renderBuffs();
+    renderSkills();
+    renderBosses();
+    renderPills();
+    renderArtifacts();
+    renderEvents();
+    renderGuide();
+    renderAscendInfo();
+    renderSectInfo();
+  }
+
+  function renderLog(){
+    $('log').textContent = G.log.slice(0,12).join('\n');
+  }
+
+  function renderEquips(){
+    const box = $('equips'); box.innerHTML='';
+    const slots = ['weapon','armor','trinket'];
+    for (const slot of slots){
+      const name = G.equips[slot];
+      const div = document.createElement('div');
+      div.className = 'tiny';
+      if (name){
+        const it = ARTIFACTS[name];
+        div.innerHTML = '槽位 '+slot+'：<b class="artifact">'+name+'</b> · '+it.desc;
+      } else div.innerHTML = '槽位 '+slot+'：<span class="muted">未装备</span>';
+      box.appendChild(div);
+    }
+  }
+
+  function renderBuffs(){
+    const box = $('buffs'); box.innerHTML='';
+    if (!G.buffs.length){ box.innerHTML = '<div class="muted tiny">暂无</div>'; return; }
+    const t = now();
+    for (const b of G.buffs){
+      const div = document.createElement('div'); div.className='tiny';
+      const left = Math.max(0, Math.ceil((b.until-t)/1000));
+      div.textContent = b.name+' · '+left+'s';
+      box.appendChild(div);
+    }
+  }
+
+  function renderSkills(){
+    const grid = $('skillGrid'); grid.innerHTML='';
+    for (const s of SKILLS){
+      const owned = hasSkill(s.id);
+      const el = document.createElement('div');
+      el.className = 'card skill'+(owned?'':' locked');
+      const tag = s.type==='passive' ? '被动' : '主动';
+      el.innerHTML = `
+        <div class="badge">${tag}</div>
+        <div><b>${s.name}</b></div>
+        <div class="tiny muted">${s.desc}</div>
+        <div class="row" style="margin-top:6px; justify-content:space-between; align-items:center">
+          <div class="tiny muted">需要悟性：${s.cost}</div>
+          <button class="pixel-btn ${owned?'good':''}" data-skill="${s.id}">${owned?'已领悟':'领悟'}</button>
+        </div>
+      `;
+      const btn = el.querySelector('button');
+      btn.onclick = () => { if (!owned) unlockSkill(s.id); else toast('已领悟'); };
+      grid.appendChild(el);
+    }
+  }
+
+  function renderPills(){
+    const box = $('pills'); box.innerHTML='';
+    const keys = Object.keys(G.pills);
+    if (!keys.length){ box.innerHTML = '<div class="muted tiny">暂无丹药</div>'; return; }
+    for (const name of keys){
+      const count = G.pills[name];
+      const meta = PILLS[name];
+      const div = document.createElement('div'); div.className = 'inv-item';
+      div.innerHTML = `
+        <div>
+          <div><b class="pill">${name}</b></div>
+          <div class="tiny muted">${meta?.desc||''}</div>
+        </div>
+        <div class="row">
+          <div class="tiny muted">x${count|0}</div>
+          <button class="pixel-btn" data-pill="${name}">服用</button>
+        </div>
+      `;
+      div.querySelector('button').onclick = () => usePill(name);
+      box.appendChild(div);
+    }
+  }
+
+  function renderArtifacts(){
+    const box = $('artifacts'); box.innerHTML='';
+    const keys = Object.keys(G.artifacts);
+    if (!keys.length){ box.innerHTML = '<div class="muted tiny">暂无法宝</div>'; return; }
+    for (const name of keys){
+      const meta = ARTIFACTS[name];
+      const owned = G.artifacts[name];
+      const div = document.createElement('div'); div.className = 'inv-item';
+      const eq = owned.equipped ? '（已装备）':'';
+      div.innerHTML = `
+        <div>
+          <div><b class="artifact">${name}</b> ${eq}</div>
+          <div class="tiny muted">${meta.desc}</div>
+        </div>
+        <div class="row">
+          <button class="pixel-btn" data-af="${name}">${owned.equipped?'卸下':'装备'}</button>
+        </div>
+      `;
+      div.querySelector('button').onclick = () => equipArtifact(name);
+      box.appendChild(div);
+    }
+  }
+
+  function renderBosses(){
+    const list = $('bossList'); list.innerHTML='';
+    for (let i=0;i<BOSSES.length;i++){
+      const b = BOSSES[i];
+      const unlocked = b.realm <= G.realm+1;
+      const defeated = i < G.bossesDefeated;
+      const div = document.createElement('div'); div.className = 'card boss-card';
+      div.innerHTML = `
+        <h4>${b.name} · ${REALMS[b.realm-1]||'未知境'}</h4>
+        <div class="tiny muted">生命 ${b.hp} · 攻击 ${b.atk} · 防御 ${b.def}</div>
+        <div class="row" style="margin-top:6px; justify-content:space-between">
+          <div class="tiny muted">${defeated? '已击败' : (unlocked?'可挑战':'未解锁')}</div>
+          <button class="pixel-btn ${unlocked?'':'bad'}" ${unlocked?'':'disabled'} data-boss="${i}">${defeated?'再战':'挑战'}</button>
+        </div>
+      `;
+      div.querySelector('button').onclick = () => startBattle(i);
+      list.appendChild(div);
+    }
+  }
+
+  function renderEvents(){
+    const el = $('eventList'); el.innerHTML='';
+    if (!G.events.length){ el.innerHTML = '<div class="muted tiny">尚无正在追踪的剧情，外出历练可触发奇遇。</div>'; return; }
+    for (const ev of G.events.slice(0,8)){
+      const div = document.createElement('div'); div.className='card';
+      div.innerHTML = `<div><b>${ev.title}</b></div><div class="tiny muted">${ev.desc}</div>`;
+      el.appendChild(div);
+    }
+  }
+
+  function renderGuide(){
+    const qs = $('quests'); qs.innerHTML='';
+    const Q = [
+      { name:'打坐3次', stat:'meditate', target:3, reward:{sp:1, stones:5} },
+      { name:'外出历练2次', stat:'adventure', target:2, reward:{sp:1, pill:['小还丹',1]} },
+      { name:'领悟1个技能', stat:'skill', target:1, reward:{stones:10} },
+      { name:'击败1个Boss', stat:'boss', target:1, reward:{artifact:'青竹剑'} },
+      { name:'加入宗门', stat:'sect', target:1, reward:{sp:1, stones:15} },
+      { name:'装备1件法宝', stat:'equip', target:1, reward:{pill:['聚气丹',1]} },
+    ];
+    // Ensure counter store
+    G.guide = G.guide || { meditate:0, adventure:0, skill:0, boss:0, sect:0, equip:0, done:{} };
+    for (let i=0;i<Q.length;i++){
+      const q = Q[i]; const done = !!G.guide.done[i];
+      const progress = Math.min(q.target, (G.guide[q.stat]||0));
+      const div = document.createElement('div'); div.className='inv-item';
+      div.innerHTML = `
+        <div>
+          <div><b>${done?'[已完成] ':''}${q.name}</b></div>
+          <div class="tiny muted">进度 ${progress}/${q.target}</div>
+        </div>
+        <div class="row">
+          <button class="pixel-btn ${done?'good':''}" ${done?'':'disabled'} data-q="${i}">${done?'领取':'进行中'}</button>
+        </div>
+      `;
+      const btn = div.querySelector('button');
+      btn.onclick = () => {
+        if (!done) return;
+        // Give rewards once
+        if (!G.guide.claimed) G.guide.claimed = {};
+        if (G.guide.claimed[i]) { toast('已领取'); return; }
+        G.guide.claimed[i] = true;
+        grantReward(q.reward);
+        log('完成引导：'+q.name+'，获得奖励。');
+        Sound.good();
+        renderGuide();
+      };
+      // Auto mark done if reached
+      if (!done && progress>=q.target){ G.guide.done[i]=true; }
+      qs.appendChild(div);
+    }
+  }
+
+  function grantReward(rew){
+    if (!rew) return;
+    if (rew.sp) { G.skillPoints += rew.sp; }
+    if (rew.stones) { G.stones += rew.stones; }
+    if (rew.pill) { addPill(rew.pill[0], rew.pill[1]||1); }
+    if (rew.artifact) { addArtifact(rew.artifact); }
+    recalcDerived(); render();
+  }
+
+  function renderAscendInfo(){
+    $('ascendInfo').textContent = `本周目常驻：力量${G.perma.power} 真气${G.perma.qi} 悟性${G.perma.savvy}；已击败Boss：${G.bossesDefeated}/${BOSSES.length}`;
+  }
+
+  function renderSectInfo(){
+    $('sectInfo').textContent = G.sect ? `已加入 ${SECTS.find(s=>s.id===G.sect)?.name}，宗门加成：${SECTS.find(s=>s.id===G.sect)?.bonus}` : '未加入宗门';
+  }
+
+  // Pills use
+  function usePill(name){
+    if (!G.pills[name] || G.pills[name]<=0) { toast('没有该丹药'); return; }
+    const meta = PILLS[name]; if (!meta) return;
+    G.pills[name]--;
+    if (meta.use) meta.use(G);
+    if (meta.buff) meta.buff(G);
+    Sound.heal();
+    recalcDerived();
+    renderPills();
+    render();
+  }
+
+  // Events and Adventure
+  function adventure(){
+    // Set of weighted events
+    const ev = pick([
+      () => { const s = randi(6,14); G.stones += s; log('你在灵矿中挖到 '+s+' 枚灵石。'); pushEvent('灵矿碎银', '偶遇小型灵矿。'); },
+      () => { const dmg = randi(3,10); G.attr.hp = clamp(G.attr.hp - dmg, 0, G.attr.hpMax); log('不慎踩中陷阱，受伤 '+dmg+' 点。'); Sound.bad(); pushEvent('险象环生', '机关密布，差点丢了小命。'); },
+      () => { const ex = randi(12,26); gainExp(ex); log('你在古籍中悟到新理，修为 +' + ex + '。'); pushEvent('古籍残篇', '字里行间蕴含大道。'); },
+      () => { const pill = pick(Object.keys(PILLS)); addPill(pill,1); log('邂逅游方丹师，赠你一枚『'+pill+'』。'); pushEvent('丹师过客','妙手回春，留下一药。'); },
+      () => { const art = pick(Object.keys(ARTIFACTS)); if (!G.artifacts[art]){ addArtifact(art); log('秘境寻得法宝『'+art+'』。'); pushEvent('秘境宝匣','机关开启，宝光流转。'); } else { const s=randi(8,16); G.stones+=s; log('秘境空空如也，仅拾得 '+s+' 枚灵石。'); } },
+      () => { gainExp(30); G.skillPoints += 1; log('冥想入定，顿悟少许，获悟性点+1。'); pushEvent('顿悟','一念通达，百念俱寂。'); },
+      () => { // small duel
+        const b = scaleMob(); startBattle(null, b, '野外遭遇'); }
+    ]);
+    if (typeof ev === 'function') ev();
+    // guide
+    G.guide.adventure = (G.guide.adventure||0)+1;
+  }
+
+  function scaleMob(){
+    // Generate a mob scaled to realm
+    const r = Math.max(1, G.realm);
+    const hp = Math.floor(40 + r*30 + G.level*3);
+    const atk = Math.floor(5 + r*4 + G.level*1.1);
+    const def = Math.floor(1 + r*1.2);
+    return { name:'游荡妖物', realm:r, hp, atk, def, drops:{stones:[4,10]} };
+  }
+
+  function pushEvent(title, desc){
+    G.events.unshift({ title, desc, at: now() });
+    if (G.events.length>20) G.events.pop();
+    renderEvents();
+  }
+
+  // Sect
+  function chooseSect(){
+    const html = `
+      <div class="col">
+        <div class="muted">选择宗门（每周目可重新选择）</div>
+        ${SECTS.map(s=>`
+          <div class="inv-item">
+            <div>
+              <div><b>${s.name}</b></div>
+              <div class="tiny muted">${s.bonus}</div>
+            </div>
+            <div><button class="pixel-btn" data-choose="${s.id}">拜入</button></div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    openModal(html);
+    for (const s of SECTS){
+      const btn = [...$('modalContent').querySelectorAll('button')].find(b=>b.dataset.choose===s.id);
+      btn.onclick = ()=> {
+        G.sect = s.id;
+        Sound.good();
+        G.guide.sect = 1;
+        recalcDerived(); render(); closeModal();
+        log('你拜入 '+s.name+'。');
+      };
+    }
+  }
+
+  function triggerSectWarAuto(){
+    if (!G.sect) return;
+    const gain = randi(8,18);
+    G.contribution += gain;
+    const res = pick(['胜','和','败']);
+    G.war.lastResult = res;
+    log(`宗门战事爆发（自动）结果：${res}，你获得贡献 ${gain}。`);
+  }
+
+  function triggerSectWarManual(){
+    if (!G.sect){ toast('请先加入宗门'); return; }
+    // Quick mini-battle contribution
+    const wave = randi(2,5);
+    const base = 6 + G.realm*2;
+    const gain = wave*base;
+    G.contribution += gain;
+    G.stones += Math.floor(gain/2);
+    gainExp(gain*0.6);
+    log(`你参与宗门战，击退 ${wave} 波敌袭，获贡献 ${gain}。`);
+    Sound.good();
+  }
+
+  // Combat
+  function startBattle(bossIdx=null, customMob=null, title=null){
+    const foe = customMob || (bossIdx!=null ? BOSSES[bossIdx] : scaleMob());
+    const state = {
+      foe: { name:foe.name, hp: foe.hp, atk: foe.atk, def: foe.def, realm: foe.realm, drops: foe.drops },
+      you: { hp: G.attr.hp|0, qi: G.attr.qi|0 },
+      turn: 'you',
+      startAt: now(),
+      bossIdx
+    };
+    const actives = SKILLS.filter(s=>s.type==='active' && hasSkill(s.id));
+    const btnSkills = actives.map(s=>`<button class="pixel-btn" data-skill="${s.id}">${s.name}</button>`).join('');
+    const html = `
+      <div class="col">
+        <div><b>${title||'战斗开始'}</b> · <span class="muted">对手：${foe.name}</span></div>
+        <div class="row" style="gap:12px">
+          <div class="card" style="flex:1">
+            <div class="small muted">你的状态</div>
+            <div class="bar hp"><i id="cb_hp" style="width:100%"></i></div>
+            <div class="tiny muted">HP <b id="cb_hp_t"></b> · QI <b id="cb_qi_t"></b></div>
+          </div>
+          <div class="card" style="flex:1">
+            <div class="small muted">敌方</div>
+            <div class="bar hp"><i id="cb_ehp" style="width:100%"></i></div>
+            <div class="tiny muted">HP <b id="cb_ehp_t"></b></div>
+          </div>
+        </div>
+        <div class="row" style="flex-wrap:wrap; gap:6px">
+          <button class="pixel-btn good" id="cb_attack">普攻</button>
+          ${btnSkills||''}
+          <button class="pixel-btn" id="cb_usePill">服用丹药</button>
+          <button class="pixel-btn warn" id="cb_run">撤退</button>
+        </div>
+        <div class="card" style="margin-top:6px">
+          <div id="cb_log" class="story" style="max-height:180px; overflow:auto"></div>
+        </div>
+      </div>
+    `;
+    openModal(html);
+    function updBars(){
+      $('cb_hp').style.width = (state.you.hp/G.attr.hpMax*100)+'%';
+      $('cb_qi_t').textContent = (state.you.qi|0)+'/'+G.attr.qiMax;
+      $('cb_hp_t').textContent = (state.you.hp|0)+'/'+G.attr.hpMax;
+      $('cb_ehp').style.width = (state.foe.hp/foe.hp*100)+'%';
+      $('cb_ehp_t').textContent = (state.foe.hp|0)+'/'+foe.hp;
+    }
+    function cblog(s){
+      const el = $('cb_log'); el.textContent += (s+'\n');
+      el.scrollTop = el.scrollHeight;
+    }
+    updBars();
+
+    function hitDamage(attacker, defender, isYou){
+      // Simple RPG formula with crit/dodge
+      if (isYou && chance(G.mod.dodge)) { return {dmg:0, miss:true}; }
+      const raw = Math.max(1, (attacker.atk - defender.def));
+      const variance = rand(0.9, 1.1);
+      let dmg = Math.floor(raw * variance);
+      let isCrit = false;
+      if (!isYou && chance(G.mod.crit)) { // your hit on foe
+        dmg = Math.floor(dmg * (1+G.mod.critDmg));
+        isCrit = true;
+      }
+      return { dmg, crit:isCrit, miss:false };
+    }
+
+    function endBattle(win){
+      if (win){
+        Sound.good();
+        const time = Math.ceil((now()-state.startAt)/1000);
+        cblog('胜利！耗时 '+time+'s。');
+        // Loot
+        const drop = state.foe.drops || {};
+        const stones = randi(drop.stones?.[0]||4, drop.stones?.[1]||12);
+        G.stones += stones;
+        gainExp(randi(20,40) + foe.realm*10);
+        // pills/artifacts
+        if (drop.pill){
+          for (const k in drop.pill){ if (chance(drop.pill[k])) addPill(k,1); }
+        }
+        if (drop.artifact){
+          for (const k in drop.artifact){ if (chance(drop.artifact[k])) addArtifact(k); }
+        }
+        log(`你击败了 ${foe.name}，获得灵石 ${stones}。`);
+        if (bossIdx!=null){
+          if (G.bossesDefeated <= bossIdx) G.bossesDefeated = bossIdx+1;
+          if (bossIdx>=G.currentBoss) G.currentBoss = bossIdx+1;
+          G.guide.boss = (G.guide.boss||0)+1;
+          // realm advancement when certain bosses defeated
+          if (bossIdx+1 >= 1 && (bossIdx+1) % 1 === 0){ // every boss nudges realm progression softly
+            G.realm = Math.min(REALMS.length-1, Math.max(G.realm, foe.realm));
+            recalcDerived();
+          }
+        }
+        G.attr.hp = Math.max(1, state.you.hp);
+        G.attr.qi = state.you.qi;
+        render();
+      } else {
+        Sound.bad();
+        cblog('你被击退，急忙撤退疗伤。');
+        G.attr.hp = Math.max(1, Math.floor(G.attr.hpMax*0.2));
+        G.attr.qi = Math.max(0, Math.floor(G.attr.qiMax*0.2));
+      }
+      setTimeout(closeModal, 500);
+    }
+
+    $('cb_attack').onclick = () => {
+      Sound.hit();
+      // You attack
+      const dmgMul = 1;
+      const atk = { atk:G.attr.atk * dmgMul }, def = { def: state.foe.def };
+      const res = hitDamage(atk, def, false);
+      state.foe.hp = Math.max(0, state.foe.hp - res.dmg);
+      cblog(`你挥剑造成 ${res.dmg}${res.crit?'（暴击）':''} 伤害。`);
+      updBars();
+      if (state.foe.hp<=0) return endBattle(true);
+      // Foe attack
+      foeTurn();
+    };
+
+    $('cb_usePill').onclick = ()=>{
+      // Quick-use strongest healing pill if present
+      const order = ['金丹','玄灵丹','婴变丹','聚气丹','小还丹'];
+      const name = order.find(n => G.pills[n]>0);
+      if (!name){ toast('没有可用丹药'); return; }
+      usePill(name);
+      state.you.hp = G.attr.hp|0;
+      state.you.qi = G.attr.qi|0;
+      updBars();
+    };
+    $('cb_run').onclick = () => endBattle(false);
+
+    for (const s of actives){
+      const btn = [...$('modalContent').querySelectorAll('button')].find(b=>b.dataset.skill===s.id);
+      if (btn){
+        btn.onclick = () => {
+          const st = G.skills[s.id];
+          if (st.cd>0){ toast('冷却中'); return; }
+          if (s.qiCost && G.attr.qi < s.qiCost){ toast('真气不足'); Sound.bad(); return; }
+          // Cast
+          Sound.crit();
+          if (s.qiCost) { G.attr.qi -= s.qiCost; state.you.qi = G.attr.qi|0; }
+          // Damage
+          const base = G.attr.atk;
+          let dmg = Math.floor(base * s.dmgMul);
+          // small bonus vs bosses for blast
+          if (s.id==='a_blast' && bossIdx!=null) dmg = Math.floor(dmg*1.2);
+          state.foe.hp = Math.max(0, state.foe.hp - dmg);
+          cblog(`${s.name} 命中造成 ${dmg} 伤害。`);
+          st.cd = s.cd;
+          updBars();
+          if (state.foe.hp<=0) return endBattle(true);
+          foeTurn();
+        };
+      }
+    }
+
+    function foeTurn(){
+      // foe hits you
+      const res = hitDamage({ atk: foe.atk }, { def: G.attr.def }, true);
+      if (res.miss) { cblog('你敏捷一闪，躲避了攻击。'); return; }
+      state.you.hp = Math.max(0, state.you.hp - res.dmg);
+      G.attr.hp = state.you.hp;
+      cblog(`${foe.name} 造成 ${res.dmg} 伤害。`);
+      updBars();
+      if (state.you.hp<=0) return endBattle(false);
+    }
+  }
+
+  // Ascension
+  function tryTribulation(){
+    if (G.realm < REALMS.length-1){ toast('境界尚不足以渡劫'); return; }
+    const base = 0.35 + G.perma.savvy*0.02 + G.mod.tribBoost;
+    const pass = chance(base);
+    if (pass){
+      Sound.good();
+      log('天威降临，你心如止水，成功渡过天劫！');
+      addPill('渡劫符', 0); // consumed effect stays as boost until used, here do nothing
+    } else {
+      Sound.bad();
+      const dmg = Math.floor(G.attr.hpMax*0.4);
+      G.attr.hp = Math.max(1, G.attr.hp - dmg);
+      log('天雷轰顶，你未能完全抵御，受伤 '+dmg+'。');
+    }
+  }
+
+  function doAscend(){
+    if (G.bossesDefeated < 3 && G.realm < 5) { toast('再多历练几番再飞升吧（击败更多Boss或提升境界）'); return; }
+    // Grant permanent points
+    const gain = {
+      power: 1 + Math.floor(G.bossesDefeated/3),
+      qi: Math.floor(G.realm/3),
+      savvy: 1
+    };
+    G.perma.power += gain.power;
+    G.perma.qi += gain.qi;
+    G.perma.savvy += gain.savvy;
+
+    log(`你飞升至更高界面。获得常驻：力量+${gain.power} 真气+${gain.qi} 悟性+${gain.savvy}`);
+    Sound.good();
+
+    // Reset run
+    const keepSettings = G.settings;
+    G = defaultState();
+    G.settings = keepSettings;
+    G.cycle += 1;
+    applyPerma(G);
+    seedStartLoot();
+    recalcDerived();
+    render();
+  }
+
+  // Tabs and modal
+  function bindTabs(){
+    const tabs = document.querySelectorAll('#tabs > button');
+    tabs.forEach(btn=>{
+      btn.onclick = ()=>{
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('main > section').forEach(s=>s.classList.remove('active'));
+        $(tab).classList.add('active');
+        Sound.click();
+      }
+    });
+  }
+  function openModal(html){
+    $('modalContent').innerHTML = html;
+    $('modal').style.display='flex';
+  }
+  function closeModal(){ $('modal').style.display='none'; }
+  $('modalClose').onclick = closeModal;
+
+  // Toast (simple)
+  let toastTimer=null;
+  function toast(msg){
+    clearTimeout(toastTimer);
+    const id='toast';
+    let t = document.getElementById(id);
+    if (!t){
+      t = document.createElement('div'); t.id=id;
+      t.style.cssText = 'position:fixed;left:50%;top:10%;transform:translateX(-50%);background:#101b28;border:3px solid #1f2c3a;box-shadow:0 6px 0 #060a0f; padding:8px 12px; border-radius:6px; z-index:9999;';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.display='block';
+    toastTimer = setTimeout(()=>{ t.style.display='none' }, 1300);
+  }
+
+  // Buttons
+  function bindActions(){
+    $('btnMeditate').onclick = ()=>{
+      gainExp(10 + G.realm*4);
+      G.attr.qi = clamp(G.attr.qi + 5 + G.realm*2, 0, G.attr.qiMax);
+      Sound.click();
+      G.guide.meditate = (G.guide.meditate||0)+1;
+    };
+    $('btnPractice').onclick = ()=>{
+      if (G.attr.qi < 6){ toast('真气不足'); Sound.bad(); return; }
+      G.attr.qi -= 6;
+      G.attr.atk += 1;
+      G.attr.def += (chance(0.5)?1:0);
+      Sound.click();
+    };
+    $('btnAdventure').onclick = ()=>{ adventure(); };
+    $('btnChallenge').onclick = ()=>{
+      const idx = clamp(G.currentBoss,0,BOSSES.length-1);
+      startBattle(idx);
+    };
+    $('btnChooseSect').onclick = ()=> chooseSect();
+    $('btnSectWar').onclick = ()=> triggerSectWarManual();
+    $('btnTribulation').onclick = ()=> tryTribulation();
+    $('btnAscend').onclick = ()=> doAscend();
+
+    $('btnSound').onclick = ()=>{
+      G.settings.sound = !G.settings.sound;
+      Sound.toggle(G.settings.sound);
+      if (Sound.enabled && Sound.ctx && Sound.ctx.state==='suspended') Sound.ctx?.resume?.();
+      $('btnSound').textContent = '音效：'+(G.settings.sound?'开':'关');
+    };
+    $('btnBgm').onclick = ()=>{
+      G.settings.bgm = !G.settings.bgm;
+      Sound.toggleBgm(G.settings.bgm);
+      $('btnBgm').textContent = '环境音：'+(G.settings.bgm?'开':'关');
+    };
+
+    // Save export/import
+    $('btnExport').onclick = ()=>{
+      const data = btoa(unescape(encodeURIComponent(JSON.stringify(G))));
+      const html = `<div class="tiny">复制以下存档文本：</div><textarea style="width:100%;height:200px">${data}</textarea>`;
+      openModal(html);
+    };
+    $('btnImport').onclick = ()=>{
+      const html = `<div class="tiny">粘贴存档文本：</div><textarea id="imp" style="width:100%;height:160px"></textarea><div class="row" style="justify-content:flex-end;margin-top:6px"><button class="pixel-btn" id="doImp">导入</button></div>`;
+      openModal(html);
+      $('doImp').onclick = ()=>{
+        try{
+          const data = $('imp').value.trim();
+          const obj = JSON.parse(decodeURIComponent(escape(atob(data))));
+          if (obj && obj.ver){ G = obj; recalcDerived(); render(); save(); closeModal(); toast('导入成功'); }
+          else toast('无效存档');
+        }catch(e){ toast('导入失败'); }
+      };
+    };
+    $('btnHardReset').onclick = ()=>{
+      if (confirm('确认清空存档？此操作不可撤销')){ localStorage.removeItem('cultivate.save'); location.reload(); }
+    };
+  }
+
+  // Init
+  function init(){
+    load();
+    recalcDerived();
+    bindTabs();
+    bindActions();
+    Sound.toggle(G.settings.sound);
+    Sound.toggleBgm(G.settings.bgm);
+    render();
+    setInterval(tick, 1000/6);
+  }
+
+  // Start
+  init();
+
+})();
+</script>
+</body>
+</html>
